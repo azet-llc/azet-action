@@ -1,0 +1,52 @@
+name: azet
+description: Give azet a job on GitHub Actions. Without one, it reviews the pull request and posts what it finds as one comment.
+author: AZET
+branding:
+  icon: terminal
+  color: blue
+inputs:
+  api-key:
+    description: Your AZET key, from a secret of the repository
+    required: true
+  prompt:
+    description: The job, in your own words. Left out, azet reviews the pull request.
+    default: ''
+  max-credits:
+    description: The most credit one run may use, at half a cent each. At the limit azet says what is left to do, and the step fails.
+    default: '100'
+  max-steps:
+    description: The most steps one run may take
+    default: ''
+  args:
+    description: More options of azet, such as --read-only or --effort max
+    default: ''
+  version:
+    description: A certain version of azet, such as 3.6.0. Left out, the newest.
+    default: ''
+  github-token:
+    description: What azet reads the repository and posts with
+    default: ${{ github.token }}
+outputs:
+  answer:
+    description: What azet said at the end
+    value: ${{ steps.azet.outputs.answer }}
+runs:
+  using: composite
+  steps:
+    - id: here
+      shell: bash
+      run: echo "checked-out=$(git rev-parse --is-inside-work-tree 2>/dev/null || true)" >> "$GITHUB_OUTPUT"
+    - if: steps.here.outputs.checked-out != 'true'
+      uses: actions/checkout@v7
+    - id: azet
+      shell: bash
+      env:
+        AZET_API_KEY: ${{ inputs.api-key }}
+        GH_TOKEN: ${{ inputs.github-token }}
+        AZET_PROMPT: ${{ inputs.prompt }}
+        AZET_PULL: ${{ github.event.pull_request.number }}
+        AZET_MAX_CREDITS: ${{ inputs.max-credits }}
+        AZET_MAX_STEPS: ${{ inputs.max-steps }}
+        AZET_ARGS: ${{ inputs.args }}
+        AZET_WANTED: ${{ inputs.version }}
+      run: bash "$GITHUB_ACTION_PATH/run.sh"
